@@ -12,8 +12,11 @@
 <button id="remove">Remove target</button>
 <button id="show-later">Show later</button>
 <button id="hide-later">Hide later</button>
+<button id="burst">Burst</button>
+<input id="burst-input" aria-label="Burst input">
 <p id="spinner">Loading...</p>
 <div id="late-zone"></div>
+<p id="burst-out"></p>
 <script>
   const wrap = document.getElementById("target-wrap");
   // A framework re-render: a new element with the same role and name.
@@ -27,6 +30,19 @@
   document.getElementById("hide-later").onclick = () => setTimeout(() => {
     document.getElementById("spinner").remove();
   }, 800);
+  // Changes that go on for 2.5 s without a pause and then stop: a long render, not a page that never goes quiet.
+  const burst = () => {
+    const out = document.getElementById("burst-out");
+    const start = performance.now();
+    const timer = setInterval(() => {
+      const done = performance.now() - start >= 2500;
+      out.textContent = done ? "Burst done" : `Burst ${Math.round(performance.now() - start)}`;
+      if (done) clearInterval(timer);
+    }, 100);
+  };
+  document.getElementById("burst").onclick = burst;
+  document.getElementById("burst-input").oninput = burst;
+  if (new URLSearchParams(location.search).has("burst")) burst();
 </script>
 </body>
 </html>

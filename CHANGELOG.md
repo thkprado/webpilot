@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- **`click`, `press` and the other actions no longer wait 5 s on a page that was already changing before them.** After an action WebPilot waits for the page to go quiet, and on a page whose DOM never stops changing (a clock, an animation, a feed) every action gave up only after 5 s; 0.3.0 shortened that for `type` alone. Now, when the page's DOM has been changing without a pause of half a second for the 5 s before an action, the action gives up after 1.5 s: the page had its whole wait already, and more of it would tell nothing. This holds for `click`, `press`, `type --submit`, `select`, `submit`, `fill`, `hover` and `upload`. Changes that the action itself starts on a quiet page are waited for as before (up to 5 s), and so are a page the action opens, page loads and requests in flight. The result still says `"busy": "dom"`. Reload the extension after updating.
+- **`reflect-data --usage` says how long the calls that never saw a quiet page took.** Each line under "Page never quiet" ends with the median time of those calls, `` `click` x28: the DOM kept changing (median 5390 ms) ``, and `--json` has it in `busy_ms`. It shows what waiting for a quiet page costs, and whether a change to that wait helped.
+
 ## [0.3.0] - 2026-12-18
 
 ### Added

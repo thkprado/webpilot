@@ -99,10 +99,39 @@ def test_typing_into_a_page_that_never_goes_quiet_gives_up_sooner(b, site):
         assert res["busy"] == "dom" and res["typed"]
         assert time.monotonic() - start < 4  # 1.5 s cap: typed text starts no next page
     assert b.eval("document.getElementById('note').value") == "hello"
-    start = time.monotonic()
-    res = b.type("#note", "again", submit=True)
+    # Changes that typing starts and that stop after 2.5 s: typed text does not wait them out, Enter does.
+    b.goto(site.url("dynamic.html"))
+    res = b.type("#burst-input", "hello")
     assert res["busy"] == "dom"
-    assert time.monotonic() - start > 5  # Enter may start one: the 5 s cap, as for a click
+    assert b.wait(text="Burst done", timeout=5)["found"] is True
+    res = b.type("#burst-input", "again", submit=True)
+    assert "busy" not in res and b.text(selector="#burst-out")["text"] == "Burst done"
+
+
+def test_a_page_already_changing_before_the_action_gives_up_sooner(b, site):
+    b.goto(site.url("busy.html"))  # goto itself watched the clock for 3 s
+    time.sleep(3)  # now it has ticked without a pause for longer than the 5 s an action would wait
+    for act in (lambda: b.click("text=Tick button"), lambda: b.press("Tab")):
+        start = time.monotonic()
+        res = act()
+        assert res["busy"] == "dom"
+        assert time.monotonic() - start < 4  # 1.5 s cap: waiting longer would tell nothing
+    # A page the action opens is another document: what it does on its own gets the whole wait.
+    start = time.monotonic()
+    res = b.click("text=Burst page")
+    assert "busy" not in res and res["url"].endswith("dynamic.html?burst=1")
+    assert time.monotonic() - start > 2.5
+    assert b.text(selector="#burst-out")["text"] == "Burst done"
+
+
+def test_changes_an_action_starts_are_waited_for(b, site):
+    b.goto(site.url("dynamic.html"))
+    for _ in range(2):  # the second time too: a burst that ended does not make the page one that never goes quiet
+        start = time.monotonic()
+        res = b.click("#burst")
+        assert "busy" not in res
+        assert time.monotonic() - start > 2.5
+        assert b.text(selector="#burst-out")["text"] == "Burst done"
 
 
 # ------------------------------------------------------------------ keys

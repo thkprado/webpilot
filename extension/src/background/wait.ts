@@ -43,15 +43,31 @@ export function watchNetwork(tabId: number): Net {
   };
 }
 
+export const DOM_CAP_MS = 5000; // how long an action waits for a DOM that keeps changing
+export const SHORT_CAP_MS = 1500; // the same, when waiting longer would tell nothing
+
+/**
+ * The document in the frame, when its DOM has been changing without a pause for as long as an action
+ * would wait for it to stop (a clock, an animation, a feed): it will not go quiet after the action either.
+ */
+export async function restlessDoc(tabId: number, frameId = 0): Promise<number | null> {
+  try {
+    const s = await frameCall(tabId, frameId, "idle");
+    return s.churnMs >= DOM_CAP_MS ? s.doc : null;
+  } catch (e) { rethrowBlocked(e); return null; /* navigating, or a restricted page */ }
+}
+
 /**
  * After an interaction: give navigations a moment to start and wait for them to finish, then wait
  * until no requests are in flight and the DOM and network have been quiet for 500 ms (AJAX updates
  * never change the tab status). Gives up after domCapMs of DOM churn (timers, animations), or 10 s
- * of pending requests (long polling). Returns whether a page load happened and, when it gave up,
+ * of pending requests (long polling). `restless` is the document that was already changing before
+ * the action (see restlessDoc): while the frame still shows it, the short cap applies; a page the
+ * action opened gets the whole wait. Returns whether a page load happened and, when it gave up,
  * what kept the page busy.
  */
 export async function settle(
-  tabId: number, net: Net, frameId = 0, domCapMs = 5000,
+  tabId: number, net: Net, frameId = 0, domCapMs = DOM_CAP_MS, restless: number | null = null,
 ): Promise<{ navigated: boolean; busy?: "dom" | "network" }> {
   await sleep(300);
   let navigated = false;
@@ -68,6 +84,12 @@ export async function settle(
     const elapsed = Date.now() - start;
     const busy = net.pending() > 0;
     if (elapsed > 10000) return { navigated, busy: "network" };
+    if (!busy && restless !== null && elapsed > SHORT_CAP_MS && elapsed <= domCapMs) {
+      let doc: number | null = null;
+      try { doc = (await frameCall(tabId, frameId, "idle")).doc; } catch (e) { rethrowBlocked(e); /* navigating */ }
+      if (doc === restless) return { navigated, busy: "dom" };
+      restless = null; // another document: nothing is known about it yet
+    }
     if (!busy && elapsed > domCapMs) return { navigated, busy: "dom" };
     if (!busy && net.quietMs() >= 500) {
       try {

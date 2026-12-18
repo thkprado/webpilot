@@ -57,7 +57,7 @@ def test_usage_counts_per_command_without_page_data():
     assert (report["first"], report["last"]) == ("2026-11-20", "2026-11-21")
     click = report["commands"][0]
     assert click == {"cmd": "click", "calls": 3, "share_pct": 33.3, "failed": 1, "failed_pct": 33.3,
-                     "median_ms": 400, "wait_missed": 1, "busy": 1, "busy_by": {"dom": 1},
+                     "median_ms": 400, "wait_missed": 1, "busy": 1, "busy_by": {"dom": 1}, "busy_ms": {"dom": 400},
                      "options": {"trusted": 1, "waitText": 1},  # names only; defaults (timeout, clear) say nothing
                      "hints": {"the page showed no change": 1}, "errors": {"element not found": 1}}
     # what each fetch asked and got: the failed one has no status
@@ -68,7 +68,8 @@ def test_usage_counts_per_command_without_page_data():
     assert "| click | 3 | 33.3 % | 1 (33.3 %) | 400 | 1 | 1 |" in text
     assert "- `click` x1: element not found" in text
     assert "## Options used\n- `click` x1: trusted\n- `click` x1: waitText\n- `fetch` x1: allowWrite" in text
-    assert "## Page never quiet\n- `click` x1: the DOM kept changing\n- `type` x1: requests stayed in flight" in text
+    assert ("## Page never quiet\n- `click` x1: the DOM kept changing (median 400 ms)\n"
+            "- `type` x1: requests stayed in flight (median 5400 ms)") in text
     assert "## fetch\n- methods: GET x2, POST x1\n- statuses: 200 x1, 405 x1" in text
 
 

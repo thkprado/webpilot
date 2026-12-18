@@ -6,7 +6,7 @@ import { markAction, waitForLoad, tabInfo } from "./tabs";
 import { PageBlocked, rethrowBlocked, answering, frameCall } from "./scripts";
 import { cdp } from "./cdp";
 import { Loc } from "./frames";
-import { domIdle, watchNetwork, settle, waitTarget, waitFor, waitNotBusy } from "./wait";
+import { domIdle, watchNetwork, settle, restlessDoc, waitTarget, waitFor, waitNotBusy, DOM_CAP_MS, SHORT_CAP_MS } from "./wait";
 import { Dialog, armDialogs, takeDialogs, withLoadShim, acceptUnload, checkDialogArg, anyDismissed, DISMISSED } from "./dialogs";
 import { autoCaptcha } from "./captcha";
 
@@ -18,7 +18,8 @@ export type ActResult = { desc?: string; count: number; reresolved?: boolean; to
  * marks the next state. With such a marker the settle gives up on DOM churn sooner, since the
  * marker is what tells that the next state arrived (pages with a running clock never go quiet).
  * `quick` gives up as soon for an action that starts no next state of its own (typing into a field):
- * page loads and requests in flight are still waited for, only DOM churn is not.
+ * page loads and requests in flight are still waited for, only DOM churn is not. So does any action
+ * on a document that was already changing without a pause before it (see restlessDoc).
  * `after` adds fields read once the page settled; `check` is the page function that tells the target is ready.
  */
 export async function act(
@@ -29,6 +30,7 @@ export async function act(
   checkDialogArg(a);
   const found = target ? await waitTarget(tabId, target, (a.timeout ?? 5) * 1000, check) : { frameId: 0, target: "", reresolved: false };
   const url = (await chrome.tabs.get(tabId)).url;
+  const restless = await restlessDoc(tabId, found.frameId);
   await armDialogs(tabId, a.dialog === "accept", a.promptText ?? null);
   let armed = true;
   const net = watchNetwork(tabId);
@@ -38,7 +40,8 @@ export async function act(
     return await withLoadShim(url, async () => {
       const r = await answering(tabId, [found.frameId], run(found));
       const marker = !!(a.waitText || a.waitSelector);
-      const { navigated, busy } = await settle(tabId, net, found.frameId, marker || opts.quick ? 1500 : 5000);
+      const cap = marker || opts.quick ? SHORT_CAP_MS : DOM_CAP_MS;
+      const { navigated, busy } = await settle(tabId, net, found.frameId, cap, restless);
       await checkLanded(tabId);
       const late = after ? await after() : {};
       const info = await tabInfo(tabId);

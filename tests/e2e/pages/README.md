@@ -14,8 +14,9 @@ origins). One concern each, plain HTML and JS, no build step. Handlers record wh
 - `shadow.html`: a web component with an open shadow root (button, labelled input), a nested shadow root and
   a slotted light-DOM button.
 - `dynamic.html`: a target that is re-rendered or removed, text that appears and a spinner that goes away
-  800 ms after a click.
-- `busy.html`: a clock ticking every 100 ms, so the DOM never goes quiet; a button and a text field to act on.
+  800 ms after a click, and a burst of changes that lasts 2.5 s and stops (a button, typing into a field, or `?burst=1` on load).
+- `busy.html`: a clock ticking every 100 ms, so the DOM never goes quiet; a button and a text field to act on,
+  and a link to `dynamic.html?burst=1`.
 - `input.html`: inputs, a textarea, a contenteditable and two forms; keydown, input and submit are logged.
 - `long.html`: a page about 4000 px tall with a button in the middle, for scrolling and full screenshots.
 - `covered.html`: a button under a fixed cookie banner (its "Accept" removes it), a custom checkbox (a
