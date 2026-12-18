@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-18
+
 ### Added
 - **`reflect-data --usage` shows how each command is used, without naming any site, so the report can leave the machine it was made on.** Per command: calls, share, failures, median time, waits that timed out, pages that never went quiet, and the most frequent errors and hints by their first words (`element not found`, `the page showed no change`, `TypeError`), followed by the options each command was given (their names only: `trusted`, `waitText`), why pages never went quiet (the DOM kept changing, or requests stayed in flight), the methods `fetch` used and the statuses it got (`200`, `404`), and the commands never used in the period. Actions on local pages (`localhost`, `file:`) are left out, and so is the page `extract` reads for its parser. `--json` gives the same as JSON. To feed it, the session log now keeps the first words of each hint a command returns (`use select` for `use select e16 "Gold plan"`), never the rest, which may quote the page; hints were not logged before.
 
