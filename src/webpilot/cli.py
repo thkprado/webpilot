@@ -853,8 +853,8 @@ def reflect_data(
     session: Optional[list[str]] = typer.Option(None, "--session", help="Session name(s); default: today."),
     days: int = typer.Option(0, "--days", help="Include the previous N days too."),
     as_json: bool = typer.Option(False, "--json"),
-    usage: bool = typer.Option(False, "--usage", help="Per-command calls, failures, time, hints and errors, "
-                               "without domains or page text (safe to share)."),
+    usage: bool = typer.Option(False, "--usage", help="Per-command calls, failures, time, options, hints and "
+                               "errors, without domains or page text (safe to share)."),
 ):
     """Summarise logged browsing (domains, raw reads, parser use, errors) with optimisation suggestions."""
     names = list(session or [])

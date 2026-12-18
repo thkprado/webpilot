@@ -193,12 +193,28 @@ def _local(url: str | None) -> bool:
     return bool(url) and (url.startswith("file:") or _domain(url).strip("[]") in LOCAL_HOSTS)
 
 
+VALUE_OPTIONS = {"waitText", "waitSelector", "selector", "filter", "dialog"}  # options that carry a value
+METHODS = {"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}
+BUSY = {"dom": "the DOM kept changing", "network": "requests stayed in flight"}
+
+
+def _options(args: dict) -> list[str]:
+    """The names of the options a command was given: flags (sent as True) and those that carry a value.
+    Never the values. `clear` is on by default, so it says nothing."""
+    return sorted(k for k, v in args.items() if (v is True and k != "clear") or (k in VALUE_OPTIONS and v))
+
+
 def usage(entries: list[dict], commands: list[str]) -> dict:
-    """How each command is used: calls, failures, time, and the first words of its hints and errors.
-    No domain, URL or page text, so the report can leave the machine. `commands` lists every command
-    the log may name, to show those never used. Actions on local pages (test pages) are left out."""
+    """How each command is used: calls, failures, time, the options given (names only), why the page
+    never went quiet, the first words of its hints and errors, and for `fetch` the methods and the
+    classes of the answers' statuses. No domain, URL or page text, so the report can leave the machine.
+    `commands` lists every command the log may name, to show those never used. Actions on local pages
+    (test pages) are left out."""
     stats: dict[str, dict] = defaultdict(lambda: {"calls": 0, "failed": 0, "ms": [], "wait_missed": 0,
-                                                  "busy": 0, "hints": Counter(), "errors": Counter()})
+                                                  "busy": Counter(), "options": Counter(),
+                                                  "hints": Counter(), "errors": Counter()})
+    methods: Counter = Counter()
+    statuses: Counter = Counter()
     last_url: dict = {}  # session -> last URL seen, for entries that carry none (eval)
     local = 0
     days = set()
@@ -220,9 +236,18 @@ def usage(entries: list[dict], commands: list[str]) -> dict:
             s["failed"] += 1
             s["errors"][_kind(e.get("error"))] += 1
         s["wait_missed"] += bool(e.get("wait_missed"))
-        s["busy"] += bool(e.get("busy"))
+        if e.get("busy"):
+            s["busy"][e["busy"] if e["busy"] in BUSY else "other"] += 1
         if e.get("hint"):
             s["hints"][e["hint"]] += 1
+        args = e.get("args") if isinstance(e.get("args"), dict) else {}
+        s["options"].update(_options(args))
+        if e["cmd"] == "fetch":
+            method = str(args.get("method") or "GET").upper()
+            methods[method if method in METHODS else "other"] += 1
+            status = e.get("status")
+            if isinstance(status, int):  # absent when the fetch itself failed (counted in `failed`)
+                statuses[f"{status // 100}xx" if 100 <= status < 600 else "no status"] += 1
     total = sum(s["calls"] for s in stats.values())
     return {
         "entries": total,
@@ -234,10 +259,12 @@ def usage(entries: list[dict], commands: list[str]) -> dict:
             {"cmd": cmd, "calls": s["calls"], "share_pct": round(100 * s["calls"] / total, 1),
              "failed": s["failed"], "failed_pct": round(100 * s["failed"] / s["calls"], 1),
              "median_ms": round(median(s["ms"])) if s["ms"] else None,
-             "wait_missed": s["wait_missed"], "busy": s["busy"],
+             "wait_missed": s["wait_missed"], "busy": sum(s["busy"].values()),
+             "busy_by": dict(s["busy"].most_common()), "options": dict(s["options"].most_common()),
              "hints": dict(s["hints"].most_common()), "errors": dict(s["errors"].most_common())}
             for cmd, s in sorted(stats.items(), key=lambda kv: -kv[1]["calls"])
         ],
+        "fetch": {"methods": dict(methods.most_common()), "statuses": dict(sorted(statuses.items()))},
         "never_used": sorted(set(commands) - set(stats)),
     }
 
@@ -254,10 +281,16 @@ def usage_markdown(report: dict, sessions: list[str]) -> str:
     for c in report["commands"]:
         lines.append(f"| {c['cmd']} | {c['calls']} | {c['share_pct']} % | {c['failed']} ({c['failed_pct']} %) | "
                      f"{'' if c['median_ms'] is None else c['median_ms']} | {c['wait_missed']} | {c['busy']} |")
-    for title, key in (("Errors", "errors"), ("Hints", "hints")):
-        rows = [f"- `{c['cmd']}` x{n}: {k}" for c in report["commands"] for k, n in c[key].items()]
+    for title, key in (("Errors", "errors"), ("Hints", "hints"), ("Options used", "options"),
+                       ("Page never quiet", "busy_by")):
+        rows = [f"- `{c['cmd']}` x{n}: {BUSY.get(k, k) if key == 'busy_by' else k}"
+                for c in report["commands"] for k, n in c[key].items()]
         if rows:
             lines += ["", f"## {title}"] + rows
+    fetch = report["fetch"]
+    if fetch["methods"]:
+        lines += ["", "## fetch"] + [f"- {name}: " + ", ".join(f"{k} x{n}" for k, n in fetch[key].items())
+                                     for name, key in (("methods", "methods"), ("statuses", "statuses")) if fetch[key]]
     lines += ["", "## Never used", ", ".join(report["never_used"]) or "(none)"]
     return "\n".join(lines)
 
