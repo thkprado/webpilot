@@ -34,5 +34,6 @@ origins). One concern each, plain HTML and JS, no build step. Handlers record wh
   of its own.
 
 The server also answers `/api/echo` (the request as JSON), `/api/slow?ms=`, `/set-cookie?name=&value=`,
-`/redirect?to=` and `/stall?ms=` (a page whose second half arrives `ms` later, so it stays loading), and serves `tests/pages/combobox/` under `/combobox/` (`test_combobox.py`, skipped until
+`/redirect?to=` and `/stall?ms=` (a page whose second half arrives `ms` later, so it stays loading; `&part=head`
+sends only its head at first, `&part=none` only the response headers), and serves `tests/pages/combobox/` under `/combobox/` (`test_combobox.py`, skipped until
 that page is built). To look at a page by hand: `python -m http.server -d tests/e2e/pages`.

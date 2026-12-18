@@ -2,9 +2,33 @@
 
 import { sleep } from "./config";
 
-// Async so that page functions may return a Promise (executeScript awaits the one returned here).
-const callWp = async (n: string, a: any[]) => {
-  const wp = (globalThis as any).__wp;
+/** How long a call waits for its document to finish loading before it runs on what has arrived (once per document). */
+const LOADING_MS = 3000;
+
+/**
+ * Runs in the page (self-contained: executeScript sends its source). Async so that page functions may return a
+ * Promise (executeScript awaits the one returned here).
+ *
+ * It is injected at once (injectImmediately) and waits here for what executeScript would otherwise wait for,
+ * document_idle: the document parsed, then its load or 200 ms. A document whose content stops arriving never
+ * gets there and held the call for good, so this waits for loadingMs at most, once per document.
+ */
+const callWp = async (n: string, a: any[], loadingMs: number) => {
+  const g = globalThis as any;
+  if (!g.__wpIdle && document.readyState !== "complete") {
+    await new Promise<void>((done) => {
+      const soon = () => setTimeout(done, 200);
+      addEventListener("load", () => done(), { once: true });
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", soon, { once: true });
+      else soon();
+      setTimeout(done, loadingMs);
+    });
+  }
+  g.__wpIdle = true;
+  if (!document.body && document.readyState === "loading") {
+    return { error: "the page has sent no content yet (it is still loading): try again in a moment, or goto it again" };
+  }
+  const wp = g.__wp;
   // Missing, or injected by an older build of the extension that lacks this function.
   if (!wp || typeof wp[n] !== "function") return { missing: true };
   try { return { value: await wp[n](...a) }; } catch (e: any) { return { error: String(e?.message ?? e) }; }
@@ -29,6 +53,10 @@ export class PageBlocked extends Error {}
 
 const NOT_ANSWERING = "the page is not answering: a dialog it opened (alert, confirm) may be blocking it; " +
   "`webpilot reload` or `goto` closes it, or ask the user to answer it in the browser";
+// While the tab loads there is a second cause: no script runs in a page whose server has sent nothing but headers.
+const NOT_ANSWERING_LOADING = "the page is not answering: it is still loading and may have sent no content yet, " +
+  "or a dialog it opened (alert, confirm) is blocking it; `webpilot reload` or `goto` starts it over, or ask the " +
+  "user to look at it in the browser";
 
 /** Lets PageBlocked through the catch blocks that retry while a page navigates. */
 export function rethrowBlocked(e: unknown) {
@@ -55,7 +83,10 @@ export async function answering<T>(tabId: number, frames: number[] | "all", p: P
       ]);
       if (done) return;
       if (alive) timer = setTimeout(check, CHECK_AFTER_MS);
-      else reject(new PageBlocked(NOT_ANSWERING));
+      else {
+        const loading = await chrome.tabs.get(tabId).then((t) => t.status === "loading", () => false);
+        reject(new PageBlocked(loading ? NOT_ANSWERING_LOADING : NOT_ANSWERING));
+      }
     };
     timer = setTimeout(check, CHECK_AFTER_MS);
   });
@@ -70,10 +101,12 @@ export async function answering<T>(tabId: number, frames: number[] | "all", p: P
 /** What callWp returned in one frame of the tab ({value} or {error}), injecting page.js first if needed. */
 async function rawCall(tabId: number, frameId: number, name: string, args: any[]): Promise<any> {
   const target = { tabId, frameIds: [frameId] };
-  const run = async () => (await chrome.scripting.executeScript({ target, func: callWp, args: [name, args] }))[0]?.result as any;
+  const run = async () => (await chrome.scripting.executeScript({
+    target, func: callWp, args: [name, args, LOADING_MS], injectImmediately: true,
+  }))[0]?.result as any;
   let r = await run();
   if (r?.missing) {
-    await chrome.scripting.executeScript({ target, files: ["page.js"] });
+    await chrome.scripting.executeScript({ target, files: ["page.js"], injectImmediately: true });
     r = await run();
   }
   return r;
@@ -95,9 +128,10 @@ export const pageCall = <T = any>(tabId: number, name: string, ...args: any[]) =
 const FRAME_MS = 1000;
 
 /**
- * Iframes that did not answer a call in time, by tab: frame id -> document id. A script waits for its frame's
- * document to finish loading and for the frame to be free, so one iframe whose content stopped arriving, or that
- * is busy, would hold every call to all frames. Such a frame is left out until the call it holds returns.
+ * Iframes that did not answer a call in time, by tab: frame id -> document id. A call waits for its frame to be
+ * free, and up to LOADING_MS for the frame's document to finish loading, so one iframe that is busy, or whose
+ * content stopped arriving, would hold every call to all frames. Such a frame is left out until the call it holds
+ * returns.
  */
 const stuck = new Map<number, Map<number, string>>();
 

@@ -14,6 +14,9 @@ const BLOCK = new Set([
 // Link targets that are code or inline payloads, not destinations; left out of snapshots.
 const SCRIPT_SCHEMES = new Set(["javascript:", "data:", "vbscript:"]);
 
+/** First line of the snapshot of a document that is still loading. */
+const STILL_LOADING = "(still loading: this is what has arrived so far; snapshot again later for the rest)";
+
 let snapSeen: Record<string, number> = {};
 let snapScoped = false;
 
@@ -144,6 +147,8 @@ export function snapshot(selector: string | null, maxChars: number, interactiveO
 
   walk(root);
   flush();
+  // Read before the document finished arriving (callWp in background/scripts.ts waits only so long for it).
+  if (document.readyState === "loading") lines.unshift(STILL_LOADING);
   let text = lines.join("\n");
   if (text.length > maxChars) {
     text = text.slice(0, maxChars);

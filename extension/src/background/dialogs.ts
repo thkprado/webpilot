@@ -92,6 +92,7 @@ export async function withLoadShim<T>(url: string | undefined, fn: () => Promise
 export async function acceptUnload(tabId: number, out: Dialog[]): Promise<() => Promise<void>> {
   const check = chrome.scripting.executeScript({
     target: { tabId, allFrames: true }, func: () => !!(navigator as any).userActivation?.hasBeenActive,
+    injectImmediately: true, // a document still loading can answer this too
   }).catch(() => []);
   // A page blocked by a dialog does not answer; the navigation closes that dialog anyway.
   const res = await Promise.race([check, sleep(1500).then(() => [])]);

@@ -4,7 +4,7 @@ import re
 import time
 
 import pytest
-from helpers import page_log, ref
+from helpers import page_log, ref, took
 
 from webpilot.client import WebPilotError
 
@@ -81,6 +81,7 @@ def test_html_with_frames_returns_each_frame_document(b, frames, site):
 # An iframe that does not answer (still loading, or busy) is left out instead of holding the command.
 
 NO_ANSWER = "(this iframe did not answer: it is still loading, or busy; snapshot again later to read it)"
+STILL_LOADING = "(still loading: this is what has arrived so far; snapshot again later for the rest)"
 
 # Appends an iframe and waits until the text is in it (same origin), or, without a text, until it has loaded.
 ADD_FRAME = """(src, title, text) => new Promise((done) => {
@@ -92,14 +93,8 @@ ADD_FRAME = """(src, title, text) => new Promise((done) => {
 })"""
 
 
-def took(fn) -> tuple[float, dict]:
-    start = time.monotonic()
-    res = fn()
-    return time.monotonic() - start, res
-
-
 def test_an_iframe_still_loading_does_not_hold_the_snapshot(b, frames, site):
-    b.eval(ADD_FRAME, args=[site.url("stall?ms=4000"), "Stalled frame", "First half"])
+    b.eval(ADD_FRAME, args=[site.url("stall?ms=7000"), "Stalled frame", "First half"])
     seconds, snap = took(b.snapshot)
     assert seconds < 3  # it waited for as long as the frame kept loading, up to the 60 s of the command
     assert f"[iframe Stalled frame]\n{NO_ANSWER}\n" in snap["text"] and "First half" not in snap["text"]
@@ -110,7 +105,11 @@ def test_an_iframe_still_loading_does_not_hold_the_snapshot(b, frames, site):
     assert b.wait(text="Only in the cross frame", timeout=2)["found"] is True
     assert {f["title"] for f in b.html(frames=True)["frames"]} == {"Same child", "Cross child"}
 
-    assert b.wait(text="Second half", timeout=10)["found"] is True  # loaded: it is read again
+    # A call waits 3 s for a document to finish loading, then runs on what has arrived (see test_loading.py).
+    assert b.wait(text="First half", timeout=5)["found"] is True
+    assert f"[iframe Stalled frame]\n{STILL_LOADING}\nFirst half\n[/iframe]" in b.snapshot()["text"]
+
+    assert b.wait(text="Second half", timeout=10)["found"] is True  # all of it
     text = b.snapshot()["text"]
     assert "[iframe Stalled frame]\nFirst half\nSecond half\n[/iframe]" in text and NO_ANSWER not in text
 

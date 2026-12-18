@@ -60,6 +60,13 @@ PAGE_LOG = """(n) => new Promise((done) => {
 })"""
 
 
+def took(fn):
+    """(seconds fn() took, what it returned)."""
+    start = time.monotonic()
+    res = fn()
+    return time.monotonic() - start, res
+
+
 def page_log(b, n: int = 0) -> list:
     """What the test page recorded in window.__log, waiting (up to 5 s) until it has n entries."""
     return b.eval(PAGE_LOG, args=[n], timeout=5)

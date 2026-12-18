@@ -274,7 +274,8 @@ export const commands: Record<string, (a: Args) => Promise<any>> = {
     checkBlocked(url.href);
     url.hash = OWN_FETCH; // so `requests` leaves it out; the fragment never reaches the server
     const [res] = await answering(tab.id!, [0], chrome.scripting.executeScript({
-      target: { tabId: tab.id! }, func: pageFetch, world: "MAIN", // the isolated world's requests never left the tab
+      // MAIN: the isolated world's requests never left the tab. At once: a page still loading can fetch too.
+      target: { tabId: tab.id! }, func: pageFetch, world: "MAIN", injectImmediately: true,
       args: [url.href, method, a.headers ?? {}, a.body ?? null, a.timeoutMs ?? 120000],
     })).catch((e) => { throw explain(e); });
     const r = res?.result as any;
