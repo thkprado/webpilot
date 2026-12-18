@@ -15,7 +15,7 @@ origins). One concern each, plain HTML and JS, no build step. Handlers record wh
   a slotted light-DOM button.
 - `dynamic.html`: a target that is re-rendered or removed, text that appears and a spinner that goes away
   800 ms after a click.
-- `busy.html`: a clock ticking every 100 ms, so the DOM never goes quiet.
+- `busy.html`: a clock ticking every 100 ms, so the DOM never goes quiet; a button and a text field to act on.
 - `input.html`: inputs, a textarea, a contenteditable and two forms; keydown, input and submit are logged.
 - `long.html`: a page about 4000 px tall with a button in the middle, for scrolling and full screenshots.
 - `covered.html`: a button under a fixed cookie banner (its "Accept" removes it), a custom checkbox (a

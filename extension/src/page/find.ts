@@ -70,7 +70,7 @@ export function find(target: string): Element | Err {
     try {
       el = deepFirst(target);
     } catch {
-      return { error: `invalid selector: ${target}`, fatal: true };
+      return { error: `invalid selector: ${target} (a target is a snapshot ref such as e12, a CSS selector, or text=Label)`, fatal: true };
     }
   }
   return el || { error: `element not found: ${target}` };

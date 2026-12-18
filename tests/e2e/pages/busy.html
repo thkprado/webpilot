@@ -9,6 +9,7 @@
 <h1>Busy page</h1>
 <p>Time: <span id="clock">0</span></p>
 <button onclick="__log.push('tick')">Tick button</button>
+<input id="note" aria-label="Note">
 <script>
   // A running clock: the DOM never goes quiet, so actions settle on their cap instead.
   let n = 0;

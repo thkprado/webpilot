@@ -10,7 +10,7 @@ The core guide is [agent.md](agent.md).
 | "browser profile 'X' is not connected" | That profile's browser window is closed or its extension is off; the error lists the connected names. Ask the user. |
 | "could not run script in this tab" / restricted page | Pages such as `chrome://`, `edge://`, the extension store and PDFs cannot be scripted. `goto` a normal page. |
 | A snapshot after an action still shows "Loading..." | Add `--wait-text`/`--wait-for` with something from the next state, or `wait --text "Loading" --gone`. |
-| `"busy": "dom"` or `"network"` in every result | The page never goes quiet (a clock, an animation, polling), so each action waits until the cap. Pass `--wait-text`/`--wait-for` with a marker of the next step. |
+| `"busy": "dom"` or `"network"` in every result | The page never goes quiet (a clock, an animation, polling), so each action waits until the cap (5 s; 1.5 s for `type` without `--submit`). Pass `--wait-text`/`--wait-for` with a marker of the next step. |
 | `"changed": false` | The page did not react. Follow the result's `hint`: `--trusted`, `submit`, or another element (a parent, the label, the real input). |
 | A dropdown option was clicked or chosen with keys, but nothing was chosen | Use `select <combobox ref> <text>`: one command, so the menu cannot close in between (it closes when the browser window loses focus). |
 | "the browser window is minimized or covered" | Real input (`--trusted`, `type --submit`, `press`) would be lost. Ask the user to bring the browser to the front, or do without it: `click`/`type` without `--trusted`, `submit` instead of `--submit`, `select` for dropdowns. |

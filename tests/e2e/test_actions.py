@@ -35,7 +35,8 @@ def test_a_ref_that_is_gone_fails_with_a_clear_error(b, site):
     with pytest.raises(WebPilotError, match="ref e9999 not found: refs are reset when the page navigates; run snapshot -i again"):
         b.click("e9999", timeout=30)  # never handed out: fails at once instead of waiting
     assert time.monotonic() - start < 5
-    with pytest.raises(WebPilotError, match="invalid selector"):
+    with pytest.raises(WebPilotError, match=r"invalid selector: button\[ \(a target is a snapshot ref such as e12, "
+                                            r"a CSS selector, or text=Label\)"):
         b.click("button[", timeout=30)
     start = time.monotonic()
     with pytest.raises(WebPilotError, match=r'the target has a line break: check the quoting \("e9\\ne\\ne"\)'):
@@ -88,6 +89,20 @@ def test_a_page_that_never_goes_quiet_hits_the_cap(b, site):
     assert res["busy"] == "dom" and res["waited"]["found"] is True
     assert time.monotonic() - start < 5  # with a marker the cap is shorter
     assert page_log(b) == ["tick", "tick"]
+
+
+def test_typing_into_a_page_that_never_goes_quiet_gives_up_sooner(b, site):
+    b.goto(site.url("busy.html"))
+    for trusted in (False, True):
+        start = time.monotonic()
+        res = b.type("#note", "hello", trusted=trusted)
+        assert res["busy"] == "dom" and res["typed"]
+        assert time.monotonic() - start < 4  # 1.5 s cap: typed text starts no next page
+    assert b.eval("document.getElementById('note').value") == "hello"
+    start = time.monotonic()
+    res = b.type("#note", "again", submit=True)
+    assert res["busy"] == "dom"
+    assert time.monotonic() - start > 5  # Enter may start one: the 5 s cap, as for a click
 
 
 # ------------------------------------------------------------------ keys

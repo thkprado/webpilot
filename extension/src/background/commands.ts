@@ -127,13 +127,15 @@ export const commands: Record<string, (a: Args) => Promise<any>> = {
       const count = await armCount(tab.id!, loc.frameId);
       await mouseClick(tab.id!, p.x, p.y);
       return { desc: p.desc, count };
-    }, async () => {
-      const loc = option as Loc | null;
-      const r = loc ? await frameCall(tab.id!, loc.frameId, "optionResult").catch(() => null) : null;
-      if (!r) return {};
-      if (r.selected) return { selected: true };
-      const ref = (loc!.frameId ? `f${loc!.frameId}` : "") + r.ref;
-      return { selected: false, value: r.value, hint: `use select ${ref} ${JSON.stringify(r.option)}` };
+    }, {
+      after: async () => {
+        const loc = option as Loc | null;
+        const r = loc ? await frameCall(tab.id!, loc.frameId, "optionResult").catch(() => null) : null;
+        if (!r) return {};
+        if (r.selected) return { selected: true };
+        const ref = (loc!.frameId ? `f${loc!.frameId}` : "") + r.ref;
+        return { selected: false, value: r.value, hint: `use select ${ref} ${JSON.stringify(r.option)}` };
+      },
     });
     return unchangedHint(out, a.trusted ? "submit (for a form) or another element"
       : "click --trusted, submit (for a form) or another element");
@@ -152,7 +154,7 @@ export const commands: Record<string, (a: Args) => Promise<any>> = {
       }
       if (a.submit) await pressKey(tab.id!, "Enter");
       return r;
-    });
+    }, { quick: !a.submit }); // typed text starts no page of its own; Enter may
   },
   select: async (a) => {
     const tab = await resolveTab(a);
@@ -191,7 +193,7 @@ export const commands: Record<string, (a: Args) => Promise<any>> = {
       }
       // No file input near the target: it may make one when clicked. Only then the inputs further away.
       return (await uploadOnClick(tabId, loc, files)) ?? frameCall(tabId, loc.frameId, "upload", loc.target, files, false, true);
-    }, undefined, drop ? "ready" : "readyUpload");
+    }, { check: drop ? "ready" : "readyUpload" });
   },
   fill: async (a) => {
     const tab = await resolveTab(a);
@@ -236,7 +238,7 @@ export const commands: Record<string, (a: Args) => Promise<any>> = {
       const count = await armCount(tab.id!, loc.frameId);
       await frontIfSlow(tab.id!, cdp(tab.id!, "Input.dispatchMouseEvent", { type: "mouseMoved", x: p.x, y: p.y }));
       return { desc: p.desc, count };
-    }, undefined, "shown");
+    }, { check: "shown" });
     // A menu opened by CSS :hover changes no DOM, so after --trusted "no change" says nothing: read the page.
     return a.trusted ? out : unchangedHint(out, "hover --trusted (menus opened by CSS :hover need the real pointer)");
   },

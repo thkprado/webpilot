@@ -17,12 +17,15 @@ export type ActResult = { desc?: string; count: number; reresolved?: boolean; to
  * the page changed, and optionally waits for something (args.waitText / args.waitSelector) that
  * marks the next state. With such a marker the settle gives up on DOM churn sooner, since the
  * marker is what tells that the next state arrived (pages with a running clock never go quiet).
+ * `quick` gives up as soon for an action that starts no next state of its own (typing into a field):
+ * page loads and requests in flight are still waited for, only DOM churn is not.
  * `after` adds fields read once the page settled; `check` is the page function that tells the target is ready.
  */
 export async function act(
   tabId: number, a: Args, target: string | null, key: string, run: (loc: Loc) => Promise<ActResult>,
-  after?: () => Promise<Record<string, unknown>>, check = "ready",
+  opts: { after?: () => Promise<Record<string, unknown>>; check?: string; quick?: boolean } = {},
 ) {
+  const { after, check = "ready" } = opts;
   checkDialogArg(a);
   const found = target ? await waitTarget(tabId, target, (a.timeout ?? 5) * 1000, check) : { frameId: 0, target: "", reresolved: false };
   const url = (await chrome.tabs.get(tabId)).url;
@@ -35,7 +38,7 @@ export async function act(
     return await withLoadShim(url, async () => {
       const r = await answering(tabId, [found.frameId], run(found));
       const marker = !!(a.waitText || a.waitSelector);
-      const { navigated, busy } = await settle(tabId, net, found.frameId, marker ? 1500 : 5000);
+      const { navigated, busy } = await settle(tabId, net, found.frameId, marker || opts.quick ? 1500 : 5000);
       await checkLanded(tabId);
       const late = after ? await after() : {};
       const info = await tabInfo(tabId);
