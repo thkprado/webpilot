@@ -59,9 +59,26 @@ async function addToGroup(tabId: number) {
   } catch { /* tab groups unavailable */ }
 }
 
+/**
+ * A blank tab when chrome.tabs.create refused with "No current window": the browser is running without a window
+ * (in the background, or its last one was closed), or its windows are not ones tabs open in (an app, a popup).
+ * The tab goes to a normal window if there is one, else to a new window.
+ */
+async function tabWithoutCurrentWindow(e: unknown): Promise<chrome.tabs.Tab> {
+  if (!/no current window/i.test(e instanceof Error ? e.message : String(e))) throw e;
+  const [win] = await chrome.windows.getAll({ windowTypes: ["normal"] });
+  if (win?.id !== undefined) {
+    return retryTabEdit(() => chrome.tabs.create({ windowId: win.id, url: "about:blank", active: true }));
+  }
+  const tab = (await chrome.windows.create({ url: "about:blank" }))?.tabs?.[0];
+  if (!tab) throw new Error("the browser has no window open and did not open one: ask the user to open a browser window");
+  return tab;
+}
+
 /** Opens a tab and makes it the current tab of the agent that sent args (`args._agent`). */
 export async function newTab(args: Args): Promise<chrome.tabs.Tab> {
-  const tab = await retryTabEdit(() => chrome.tabs.create({ url: "about:blank", active: true }));
+  const tab = await retryTabEdit(() => chrome.tabs.create({ url: "about:blank", active: true }))
+    .catch(tabWithoutCurrentWindow);
   if (config?.mode === "real") await addToGroup(tab.id!);
   await setCurrentTab(args._agent, tab.id!);
   return tab;

@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Sequence
 from pathlib import Path
 
 from . import config
@@ -34,7 +35,8 @@ def chromium_path() -> str:
     return path
 
 
-def start(headless: bool = False) -> dict:
+def start(headless: bool = False, extra_args: Sequence[str] = ()) -> dict:
+    """Starts the temporary browser (stopping one already running). extra_args: more Chromium switches, for tests."""
     dist = config.extension_dist()
     if not (dist / "manifest.json").exists():
         raise RuntimeError(f"extension not built: {dist} (run `npm install && npm run build` in extension/)")
@@ -58,6 +60,7 @@ def start(headless: bool = False) -> dict:
     ]
     if headless:
         args.append("--headless=new")
+    args.extend(extra_args)
     args.append("about:blank")
     flags = subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0
     proc = subprocess.Popen(

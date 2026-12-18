@@ -10,7 +10,7 @@ import socket
 import struct
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -82,9 +82,9 @@ def png_size(data: bytes) -> tuple[int, int]:
 
 
 @contextmanager
-def own_browser(home: Path, cfg: dict) -> Iterator[Browser]:
+def own_browser(home: Path, cfg: dict, extra_args: Sequence[str] = ()) -> Iterator[Browser]:
     """A Browser on a temporary browser of its own (config dir `home` holding `cfg`, its own daemon and port),
-    for tests that need another config than the shared e2e browser."""
+    for tests that need another config than the shared e2e browser, or Chromium switches of their own."""
     from webpilot import config, temp_browser
 
     (home / "config.json").write_text(json.dumps(cfg), "utf-8")
@@ -95,7 +95,7 @@ def own_browser(home: Path, cfg: dict) -> Iterator[Browser]:
         token = config.load()["token"]
         with running_daemon(token, port):
             try:
-                temp_browser.start(headless=os.environ.get("WEBPILOT_E2E_HEADED") != "1")
+                temp_browser.start(headless=os.environ.get("WEBPILOT_E2E_HEADED") != "1", extra_args=extra_args)
                 with Browser("temp", autostart=False) as b:
                     deadline = time.monotonic() + 60
                     while "temp" not in b.status()["extensions"]:
