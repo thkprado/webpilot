@@ -207,7 +207,7 @@ def _options(args: dict) -> list[str]:
 def usage(entries: list[dict], commands: list[str]) -> dict:
     """How each command is used: calls, failures, time, the options given (names only), why the page
     never went quiet, the first words of its hints and errors, and for `fetch` the methods and the
-    classes of the answers' statuses. No domain, URL or page text, so the report can leave the machine.
+    statuses of the answers (a 405 tells a request replayed with the wrong method from a 404). No domain, URL or page text, so the report can leave the machine.
     `commands` lists every command the log may name, to show those never used. Actions on local pages
     (test pages) are left out."""
     stats: dict[str, dict] = defaultdict(lambda: {"calls": 0, "failed": 0, "ms": [], "wait_missed": 0,
@@ -247,7 +247,7 @@ def usage(entries: list[dict], commands: list[str]) -> dict:
             methods[method if method in METHODS else "other"] += 1
             status = e.get("status")
             if isinstance(status, int):  # absent when the fetch itself failed (counted in `failed`)
-                statuses[f"{status // 100}xx" if 100 <= status < 600 else "no status"] += 1
+                statuses[str(status) if 100 <= status < 600 else "no status"] += 1
     total = sum(s["calls"] for s in stats.values())
     return {
         "entries": total,

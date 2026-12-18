@@ -61,7 +61,7 @@ def test_usage_counts_per_command_without_page_data():
                      "options": {"trusted": 1, "waitText": 1},  # names only; defaults (timeout, clear) say nothing
                      "hints": {"the page showed no change": 1}, "errors": {"element not found": 1}}
     # what each fetch asked and got: the failed one has no status
-    assert report["fetch"] == {"methods": {"GET": 2, "POST": 1}, "statuses": {"2xx": 1, "4xx": 1}}
+    assert report["fetch"] == {"methods": {"GET": 2, "POST": 1}, "statuses": {"200": 1, "405": 1}}
     assert report["never_used"] == ["html", "select", "tab.new"]
     text = usage_markdown(report, ["2026-11-20", "2026-11-21"]) + json.dumps(report)
     assert "shop.test" not in text and "ecret" not in text and "127.0.0.1" not in text
@@ -69,7 +69,7 @@ def test_usage_counts_per_command_without_page_data():
     assert "- `click` x1: element not found" in text
     assert "## Options used\n- `click` x1: trusted\n- `click` x1: waitText\n- `fetch` x1: allowWrite" in text
     assert "## Page never quiet\n- `click` x1: the DOM kept changing\n- `type` x1: requests stayed in flight" in text
-    assert "## fetch\n- methods: GET x2, POST x1\n- statuses: 2xx x1, 4xx x1" in text
+    assert "## fetch\n- methods: GET x2, POST x1\n- statuses: 200 x1, 405 x1" in text
 
 
 def test_browser_commands_match_the_extension():
