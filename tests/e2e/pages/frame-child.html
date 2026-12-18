@@ -24,6 +24,11 @@
   const log = (x) => parent.postMessage({ log: `${name}:${x}` }, "*");
   btn.addEventListener("click", (e) => log(e.isTrusted ? "click:trusted" : "click"));
   input.addEventListener("input", () => log(`value=${input.value}`));
+  // {spin: ms} from the parent keeps this frame busy for that long: nothing else runs in it meanwhile.
+  addEventListener("message", (e) => {
+    const end = Date.now() + (e.data && Number(e.data.spin) || 0);
+    while (Date.now() < end);
+  });
 </script>
 </body>
 </html>

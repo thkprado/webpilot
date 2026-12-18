@@ -94,11 +94,26 @@ class Handler(SimpleHTTPRequestHandler):
             "cookies": {k: m.value for k, m in cookies.items()},
         })
 
+    def _stall(self, ms: int) -> None:
+        """/stall?ms=3000: a page whose first half arrives at once and the rest ms later, so it stays loading."""
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html")
+        self.end_headers()  # no Content-Length: the page ends when the connection closes
+        self.wfile.write(b"<!doctype html><title>Stalled</title><p>First half</p>" + b" " * 2048)
+        self.wfile.flush()
+        time.sleep(ms / 1000)
+        try:
+            self.wfile.write(b"<p>Second half</p>")
+        except OSError:
+            pass  # the tab was closed meanwhile
+
     def do_GET(self) -> None:
         url = urlsplit(self.path)
         q = {k: v[0] for k, v in parse_qs(url.query).items()}
         if url.path == "/api/echo":
             self._echo()
+        elif url.path == "/stall":
+            self._stall(int(q.get("ms", "3000")))
         elif url.path == "/api/slow":  # /api/slow?ms=2000
             time.sleep(int(q.get("ms", "1000")) / 1000)
             self._json({"slept_ms": int(q.get("ms", "1000"))})

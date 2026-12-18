@@ -1,7 +1,7 @@
 // Service worker: iframes: refs like f3e12, snapshots with their frames inlined, and positions across frames.
 
 import { sleep } from "./config";
-import { frameCall, pageCall, allFramesCall } from "./scripts";
+import { frameCall, pageCall, allFramesCall, rethrowBlocked, stuckFrames } from "./scripts";
 
 /** Where an action runs: refs from inside an iframe look like f<frameId>e12. */
 export type Loc = { frameId: number; target: string };
@@ -12,9 +12,13 @@ export function splitRef(target: string): Loc {
   return m ? { frameId: Number(m[1]), target: m[2] } : { frameId: 0, target };
 }
 
+/** In a snapshot, under the [iframe ...] line of a frame that was left out because it does not answer. */
+const NO_ANSWER = "(this iframe did not answer: it is still loading, or busy; snapshot again later to read it)";
+
 /**
  * Replaces the iframe placeholders (\u0001token lines) of a snapshot with the snapshots of those
- * frames, refs prefixed with the frame id. Frames that cannot be reached are left as [iframe ...].
+ * frames, refs prefixed with the frame id. Frames that cannot be reached are left as [iframe ...], with
+ * NO_ANSWER under it while some iframe of the tab is not answering.
  * Each inlined frame's URL and own text size go to `frames` (the session log credits them to their domain).
  */
 export async function inlineFrames(
@@ -24,17 +28,22 @@ export async function inlineFrames(
   if (!tokens.length) return text;
   const byToken = new Map<string, number>();
   // Children learn their token by postMessage once page.js is in them, so they may need a round or two.
+  let unknown = tokens.length;
   for (let i = 0; depth < 4 && i < 8; i++) {
     try {
       for (const f of await allFramesCall(tabId, "frameInfo")) if (f.value?.token) byToken.set(f.value.token, f.frameId);
-    } catch { /* restricted */ }
-    if (tokens.every((t) => byToken.has(t))) break;
+    } catch (e) { rethrowBlocked(e); /* restricted */ }
+    unknown = tokens.filter((t) => !byToken.has(t)).length;
+    if (unknown <= stuckFrames(tabId)) break; // the frames still unknown are the ones that do not answer
     await sleep(60);
   }
   const parts = new Map<string, string>();
   for (const t of tokens) {
     const frameId = byToken.get(t);
-    if (frameId === undefined) continue;
+    if (frameId === undefined) {
+      if (depth < 4 && stuckFrames(tabId)) parts.set(t, NO_ANSWER);
+      continue;
+    }
     try {
       const s = await frameCall(tabId, frameId, "snapshot", null, maxChars, interactive);
       const own = String(s.text).replace(/\[e(\d+)/g, `[f${frameId}e$1`);

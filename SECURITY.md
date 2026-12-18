@@ -42,8 +42,8 @@ holds your logged-in sessions, so the tool is powerful by design.
 
 ## Extension permissions
 
-The extension requests `<all_urls>`, `tabs`, `tabGroups`, `scripting`, `debugger`, `storage`, `alarms` and
-`webRequest`, because it must read and operate any page you let the agent open. It is meant to be loaded
+The extension requests `<all_urls>`, `tabs`, `tabGroups`, `scripting`, `debugger`, `storage`, `alarms`,
+`webRequest` and `webNavigation`, because it must read and operate any page you let the agent open. It is meant to be loaded
 unpacked from a build you made from this source. Do not install builds from unknown sources.
 
 ## Reports that are in scope

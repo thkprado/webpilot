@@ -8,7 +8,7 @@
     "service_worker": "background.js",
     "type": "module"
   },
-  "permissions": ["tabs", "tabGroups", "scripting", "debugger", "storage", "alarms", "webRequest"],
+  "permissions": ["tabs", "tabGroups", "scripting", "debugger", "storage", "alarms", "webRequest", "webNavigation"],
   "host_permissions": ["<all_urls>"],
   "action": {
     "default_title": "WebPilot",

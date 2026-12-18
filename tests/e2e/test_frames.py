@@ -1,6 +1,7 @@
 """Iframes (same-origin and cross-origin) and shadow DOM: snapshot, refs, click, type and reads inside them."""
 
 import re
+import time
 
 import pytest
 from helpers import page_log, ref
@@ -75,6 +76,72 @@ def test_html_with_frames_returns_each_frame_document(b, frames, site):
     assert "Only in the cross frame" in cross["html"] and cross["html"].startswith("<html")
     assert "child-btn" not in page["html"]  # the top document alone
     assert "frames" not in b.html()
+
+
+# An iframe that does not answer (still loading, or busy) is left out instead of holding the command.
+
+NO_ANSWER = "(this iframe did not answer: it is still loading, or busy; snapshot again later to read it)"
+
+# Appends an iframe and waits until the text is in it (same origin), or, without a text, until it has loaded.
+ADD_FRAME = """(src, title, text) => new Promise((done) => {
+  const f = Object.assign(document.createElement("iframe"), { title, src });
+  if (!text) f.onload = () => done(true);
+  document.body.append(f);
+  const poll = () => (f.contentDocument?.body?.textContent.includes(text) ? done(true) : setTimeout(poll, 20));
+  if (text) poll();
+})"""
+
+
+def took(fn) -> tuple[float, dict]:
+    start = time.monotonic()
+    res = fn()
+    return time.monotonic() - start, res
+
+
+def test_an_iframe_still_loading_does_not_hold_the_snapshot(b, frames, site):
+    b.eval(ADD_FRAME, args=[site.url("stall?ms=4000"), "Stalled frame", "First half"])
+    seconds, snap = took(b.snapshot)
+    assert seconds < 3  # it waited for as long as the frame kept loading, up to the 60 s of the command
+    assert f"[iframe Stalled frame]\n{NO_ANSWER}\n" in snap["text"] and "First half" not in snap["text"]
+    assert "Same button" in snap["text"] and "Cross button" in snap["text"]  # the other frames are read as before
+    assert snap["text"].count(NO_ANSWER) == 1
+    seconds, snap = took(b.snapshot)
+    assert seconds < 0.8 and NO_ANSWER in snap["text"]  # known not to answer: not waited for again
+    assert b.wait(text="Only in the cross frame", timeout=2)["found"] is True
+    assert {f["title"] for f in b.html(frames=True)["frames"]} == {"Same child", "Cross child"}
+
+    assert b.wait(text="Second half", timeout=10)["found"] is True  # loaded: it is read again
+    text = b.snapshot()["text"]
+    assert "[iframe Stalled frame]\nFirst half\nSecond half\n[/iframe]" in text and NO_ANSWER not in text
+
+
+def test_a_busy_iframe_does_not_hold_the_snapshot(b, site):
+    b.goto(site.url("basic.html"))
+    # From another site (localhost, not 127.0.0.1), so another process: busy alone, the page around it is not.
+    b.eval(ADD_FRAME, args=[site.url("frame-child.html?name=busy").replace("127.0.0.1", "localhost"), "Busy frame", None])
+    assert "Busy button" in b.snapshot()["text"]
+    b.eval("(ms) => { document.querySelector('iframe').contentWindow.postMessage({ spin: ms }, '*'); return true; }",
+           args=[4000])
+    time.sleep(0.2)
+    seconds, snap = took(b.snapshot)
+    assert seconds < 3
+    assert f"[iframe Busy frame]\n{NO_ANSWER}\n" in snap["text"] and "Busy button" not in snap["text"]
+    assert "Item one" in snap["text"]
+    with pytest.raises(WebPilotError, match="element not found: text=Busy button"):
+        b.click("text=Busy button", timeout=0.5)
+
+    assert b.wait(text="Only in the busy frame", timeout=10)["found"] is True  # free again
+    text = b.snapshot()["text"]
+    assert NO_ANSWER not in text
+    b.click(ref(text, "button", "Busy button"))
+
+
+def test_removing_an_iframe_that_does_not_answer_clears_its_note(b, frames, site):
+    b.eval(ADD_FRAME, args=[site.url("stall?ms=4000"), "Stalled frame", "First half"])
+    assert NO_ANSWER in b.snapshot()["text"]
+    b.eval("document.querySelector('iframe[title=\"Stalled frame\"]').remove()")
+    text = b.snapshot()["text"]
+    assert NO_ANSWER not in text and "Stalled frame" not in text and "Cross button" in text
 
 
 # ------------------------------------------------------------------ shadow DOM

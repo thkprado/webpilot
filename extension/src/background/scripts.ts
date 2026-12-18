@@ -67,20 +67,21 @@ export async function answering<T>(tabId: number, frames: number[] | "all", p: P
   }
 }
 
-/** Calls globalThis.__wp[name](...args) in one frame of the tab, injecting page.js first if needed. */
-export async function frameCall<T = any>(tabId: number, frameId: number, name: string, ...args: any[]): Promise<T> {
+/** What callWp returned in one frame of the tab ({value} or {error}), injecting page.js first if needed. */
+async function rawCall(tabId: number, frameId: number, name: string, args: any[]): Promise<any> {
   const target = { tabId, frameIds: [frameId] };
-  const run = async () => {
-    const [res] = await answering(tabId, [frameId], chrome.scripting.executeScript({ target, func: callWp, args: [name, args] }))
-      .catch((e) => { throw explain(e); });
-    return res?.result as any;
-  };
+  const run = async () => (await chrome.scripting.executeScript({ target, func: callWp, args: [name, args] }))[0]?.result as any;
   let r = await run();
   if (r?.missing) {
-    await answering(tabId, [frameId], chrome.scripting.executeScript({ target, files: ["page.js"] }))
-      .catch((e) => { throw explain(e); });
+    await chrome.scripting.executeScript({ target, files: ["page.js"] });
     r = await run();
   }
+  return r;
+}
+
+/** Calls globalThis.__wp[name](...args) in one frame of the tab, injecting page.js first if needed. */
+export async function frameCall<T = any>(tabId: number, frameId: number, name: string, ...args: any[]): Promise<T> {
+  const r = await answering(tabId, [frameId], rawCall(tabId, frameId, name, args)).catch((e) => { throw explain(e); });
   if (!r) throw new Error(RESTRICTED);
   if (r.error) throw new Error(r.error);
   if (r.value && typeof r.value === "object" && r.value.error) throw new Error(r.value.error);
@@ -90,18 +91,59 @@ export async function frameCall<T = any>(tabId: number, frameId: number, name: s
 /** Calls globalThis.__wp[name](...args) in the tab's main frame. */
 export const pageCall = <T = any>(tabId: number, name: string, ...args: any[]) => frameCall<T>(tabId, 0, name, ...args);
 
-/** Calls globalThis.__wp[name](...args) in every frame that allows scripts; frames that fail are left out. */
+/** How long the iframes have to answer a call to all frames, counted from the main frame's answer. */
+const FRAME_MS = 1000;
+
+/**
+ * Iframes that did not answer a call in time, by tab: frame id -> document id. A script waits for its frame's
+ * document to finish loading and for the frame to be free, so one iframe whose content stopped arriving, or that
+ * is busy, would hold every call to all frames. Such a frame is left out until the call it holds returns.
+ */
+const stuck = new Map<number, Map<number, string>>();
+
+function setStuck(tabId: number, frameId: number, documentId?: string) {
+  const frames = stuck.get(tabId) ?? new Map<number, string>();
+  if (documentId === undefined) frames.delete(frameId);
+  else frames.set(frameId, documentId);
+  if (frames.size) stuck.set(tabId, frames);
+  else stuck.delete(tabId);
+}
+
+/** How many of the tab's iframes are not answering (still loading, or busy), as of the last call to all frames. */
+export const stuckFrames = (tabId: number) => stuck.get(tabId)?.size ?? 0;
+
+/**
+ * Calls globalThis.__wp[name](...args) in every frame that allows scripts; frames that fail are left out, and so
+ * are iframes that do not answer within FRAME_MS of the main frame (see `stuck`). Each frame is asked on its own:
+ * a single executeScript for all frames returns only when the slowest frame has answered.
+ */
 export async function allFramesCall(tabId: number, name: string, ...args: any[]): Promise<{ frameId: number; value: any }[]> {
-  const run = () => answering(tabId, "all",
-    chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: callWp, args: [name, args] }));
-  let res = await run();
-  const missing = res.filter((r) => (r.result as any)?.missing).map((r) => r.frameId);
-  if (missing.length) {
-    await answering(tabId, missing, chrome.scripting.executeScript({ target: { tabId, frameIds: missing }, files: ["page.js"] }))
-      .catch(rethrowBlocked);
-    res = await run();
+  const frames = (await chrome.webNavigation.getAllFrames({ tabId })) ?? [];
+  const docs = new Map(frames.map((f) => [f.frameId, f.documentId ?? ""]));
+  for (const [frameId, doc] of stuck.get(tabId) ?? []) {
+    if (docs.get(frameId) !== doc) setStuck(tabId, frameId); // the frame is gone, or shows another document
   }
-  return res
-    .filter((r) => r.result && !(r.result as any).missing && !(r.result as any).error)
-    .map((r) => ({ frameId: r.frameId, value: (r.result as any).value }));
+  let main: Promise<any> | undefined;
+  const subs: { frameId: number; done: boolean; result?: any; settled: Promise<void> }[] = [];
+  for (const frameId of docs.keys()) {
+    if (frameId === 0) {
+      main = answering(tabId, [0], rawCall(tabId, 0, name, args));
+    } else if (!stuck.get(tabId)?.has(frameId)) {
+      const sub = { frameId, done: false, result: undefined as any, settled: Promise.resolve() };
+      sub.settled = rawCall(tabId, frameId, name, args)
+        .then((r) => { sub.result = r; }, () => { /* restricted, or gone */ })
+        .then(() => { sub.done = true; });
+      subs.push(sub);
+    }
+  }
+  const top = await main; // a blocked or restricted page fails here, as it did before
+  await Promise.race([Promise.all(subs.map((s) => s.settled)), sleep(FRAME_MS)]);
+  for (const s of subs) {
+    if (s.done) continue;
+    setStuck(tabId, s.frameId, docs.get(s.frameId));
+    void s.settled.then(() => { if (stuck.get(tabId)?.get(s.frameId) === docs.get(s.frameId)) setStuck(tabId, s.frameId); });
+  }
+  return [{ frameId: 0, result: top }, ...subs.filter((s) => s.done)]
+    .filter((r) => r.result && !r.result.missing && !r.result.error)
+    .map((r) => ({ frameId: r.frameId, value: r.result.value }));
 }

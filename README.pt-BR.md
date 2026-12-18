@@ -202,7 +202,7 @@ O WebPilot dá a um programa (e à IA por trás dele) o controle de um navegador
 
 - No modo **real**, o agente age com as suas sessões logadas: e-mail, banco, ferramentas de trabalho. Use `blocked_domains` para os sites que ele nunca deve tocar, ou `allowed_domains` para mantê-lo nos poucos de que ele precisa, e prefira `--temp` (perfil descartável) quando você não precisar das suas contas.
 - As duas listas de domínios protegem contra enganos e contra páginas que levam o agente para outro lugar; não são uma sandbox. Um agente com acesso ao shell pode ler e editar `~/.webpilot/config.json`, ou chegar a um site sem o navegador.
-- A extensão pede permissões amplas (`<all_urls>`, `debugger`, `scripting`, `webRequest`, `tabs`). Carregue-a só a partir de uma compilação feita por você mesmo a partir deste código-fonte, em um perfil de navegador que você controla.
+- A extensão pede permissões amplas (`<all_urls>`, `debugger`, `scripting`, `webRequest`, `webNavigation`, `tabs`). Carregue-a só a partir de uma compilação feita por você mesmo a partir deste código-fonte, em um perfil de navegador que você controla.
 - O daemon local escuta apenas em `127.0.0.1` e exige o token de `~/.webpilot/config.json`. Mantenha esse arquivo privado; quem puder lê-lo consegue controlar o seu navegador.
 - Os logs de sessão em `~/.webpilot/sessions/` registram URLs e comandos (o texto digitado só é registrado pelo tamanho). Os fixtures de parser salvos podem conter conteúdo de páginas; nunca faça commit de páginas de um navegador logado.
 - Você é responsável por respeitar os termos de serviço dos sites que automatiza. O WebPilot não resolve captchas de imagem, e o clique automático na caixa é opcional (opt-in).

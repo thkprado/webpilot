@@ -199,7 +199,7 @@ WebPilot gives a program (and the AI agent behind it) control of a browser, so t
 
 - In **real** mode the agent acts with your logged-in sessions: email, banking, work tools. Use `blocked_domains` for sites it must never touch, or `allowed_domains` to keep it on the few it needs, and prefer `--temp` (throwaway profile) when you do not need your accounts.
 - Both domain lists guard against mistakes and against pages steering the agent elsewhere; they are not a sandbox. An agent with a shell can read and edit `~/.webpilot/config.json`, or reach a site without the browser.
-- The extension requests broad permissions (`<all_urls>`, `debugger`, `scripting`, `webRequest`, `tabs`). Load it only from a build you made yourself from this source, in a browser profile you control.
+- The extension requests broad permissions (`<all_urls>`, `debugger`, `scripting`, `webRequest`, `webNavigation`, `tabs`). Load it only from a build you made yourself from this source, in a browser profile you control.
 - The local daemon listens on `127.0.0.1` only and requires the token in `~/.webpilot/config.json`. Keep that file private; anyone who can read it can drive your browser.
 - Session logs in `~/.webpilot/sessions/` record URLs and commands (typed text is only logged by length). Saved parser fixtures can contain page content; never commit pages from a logged-in browser.
 - You are responsible for following the terms of service of the sites you automate. WebPilot does not solve image captchas, and the automatic checkbox click is opt-in.

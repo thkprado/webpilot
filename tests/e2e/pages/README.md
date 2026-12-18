@@ -9,7 +9,8 @@ origins). One concern each, plain HTML and JS, no build step. Handlers record wh
 - `nav-a.html`, `nav-b.html`: two pages linking to each other, for history and navigation.
 - `frames.html?port=PORT`: a same-origin iframe and a cross-origin one (`frame-child.html` from
   `127.0.0.1:PORT`, the other port). The children post what happened to the parent, which logs it.
-- `frame-child.html?name=same|cross`: a button, an input and a text, labelled with the name.
+- `frame-child.html?name=same|cross`: a button, an input and a text, labelled with the name. A `{spin: ms}`
+  message keeps it busy for that long (from `localhost`, another site, it then hangs alone, not the page around it).
 - `shadow.html`: a web component with an open shadow root (button, labelled input), a nested shadow root and
   a slotted light-DOM button.
 - `dynamic.html`: a target that is re-rendered or removed, text that appears and a spinner that goes away
@@ -32,6 +33,6 @@ origins). One concern each, plain HTML and JS, no build step. Handlers record wh
   fetches the same URL three times; `?port=PORT` adds itself as a cross-origin iframe (`?child=1`) that makes a call
   of its own.
 
-The server also answers `/api/echo` (the request as JSON), `/api/slow?ms=`, `/set-cookie?name=&value=` and
-`/redirect?to=`, and serves `tests/pages/combobox/` under `/combobox/` (`test_combobox.py`, skipped until
+The server also answers `/api/echo` (the request as JSON), `/api/slow?ms=`, `/set-cookie?name=&value=`,
+`/redirect?to=` and `/stall?ms=` (a page whose second half arrives `ms` later, so it stays loading), and serves `tests/pages/combobox/` under `/combobox/` (`test_combobox.py`, skipped until
 that page is built). To look at a page by hand: `python -m http.server -d tests/e2e/pages`.
