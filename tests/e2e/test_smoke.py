@@ -48,6 +48,15 @@ def test_tabs_new_use_close(b, site):
     assert b.info()["tabId"] == first  # closing another tab leaves the current one alone
 
 
+def test_a_new_blank_tab_reports_its_address(b):
+    # About one new tab in 30 answered before about:blank committed, with an empty url; 40 tabs catch most regressions.
+    urls = set()
+    for _ in range(40):
+        urls.add(b.new_tab()["url"])
+        b.close_tab()
+    assert urls == {"about:blank"}
+
+
 @pytest.mark.parametrize("trusted", [False, True])
 def test_back_forward_reload(b, site, trusted):
     # Neither page gets a user gesture without --trusted; back must not skip them (Chromium's goBack does).

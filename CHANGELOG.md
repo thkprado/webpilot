@@ -11,6 +11,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 - **Locked dependencies updated: typer 0.29.3 and playwright 1.66.0, plus ruff 0.17.8 and pytest-xdist 3.9.0 for development.** typer now validates command-line parameters with Pydantic, so installing WebPilot also brings `pydantic` (and `pydantic-core`, `annotated-types`, `typing-inspection`); WebPilot's commands and options work as before. playwright 1.65 dropped its `pyee` dependency, and 1.66 bundles security fixes for its driver (Node.js and `cross-spawn`) and moves the temporary browser to Chromium 160, which the first temporary browser after updating downloads (about 125 MB), as on a first install. WebPilot uses playwright only to find and install that browser, so the API changes in 1.66 do not affect it.
 
+### Fixed
+- **`tab new` without a URL always reports the new tab's address, `about:blank`.** About one time in 30 the result came with an empty `url`, because the extension answered before the browser had finished opening the blank page; `tab info` and `tabs` right after it could show the same. Reload the extension after updating.
+
 ## [0.2.0] - 2026-11-18
 
 ### Security

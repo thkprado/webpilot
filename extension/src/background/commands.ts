@@ -34,7 +34,7 @@ export const commands: Record<string, (a: Args) => Promise<any>> = {
     const mine = await currentTab(a._agent);
     const others = await othersTabs(a._agent);
     return (await chrome.tabs.query({})).map((t) => ({
-      id: t.id, title: t.title, url: t.url, active: t.active, windowId: t.windowId,
+      id: t.id, title: t.title, url: t.url || t.pendingUrl, active: t.active, windowId: t.windowId,
       agent: st.groupId !== undefined && t.groupId === st.groupId,
       current: t.id === mine,
       // Another agent's current tab (maybe of an agent that has finished): used only when the user asks.

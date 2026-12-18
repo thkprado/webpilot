@@ -109,5 +109,6 @@ export function waitForLoad(tabId: number, timeoutMs = 30000): Promise<boolean> 
 
 export async function tabInfo(tabId: number) {
   const t = await chrome.tabs.get(tabId);
-  return { tabId, url: t.url, title: t.title, status: t.status };
+  // A tab just opened has no url until its first page commits; pendingUrl says where it is going.
+  return { tabId, url: t.url || t.pendingUrl, title: t.title, status: t.status };
 }
