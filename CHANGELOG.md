@@ -6,7 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Changed
-- **Locked dependencies updated: typer 0.30.1 and playwright 1.66.1, plus TypeScript 7.1.2 for development.** WebPilot's commands and options work as before. playwright 1.66.1 updates the Node.js of its driver and moves the temporary browser to Chromium 161, which the first temporary browser after updating downloads (about 125 MB), as on a first install. The extension's own code did not change, but its build id also covers its locked dependencies, so after a rebuild its badge shows `OLD` until it is reloaded. Reload the extension after updating.
+- **Locked dependencies updated: typer 0.30.1 and playwright 1.66.1, plus TypeScript 7.1.2 for development.** WebPilot's commands and options work as before. playwright 1.66.1 updates the Node.js of its driver and installs Chromium 161 as the temporary browser: a new installation downloads it with its first temporary browser (310 to 480 MB, depending on the system), and one that already has a Chromium keeps using that one. The extension's own code did not change, but its build id also covers its locked dependencies, so after a rebuild its badge shows `OLD` until it is reloaded. Reload the extension after updating.
 
 ## [0.3.1] - 2026-12-18
 
