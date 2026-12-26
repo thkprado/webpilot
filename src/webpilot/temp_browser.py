@@ -9,6 +9,7 @@ import sys
 import tempfile
 import time
 from collections.abc import Sequence
+from importlib.metadata import version
 from pathlib import Path
 
 from . import config
@@ -21,17 +22,21 @@ def _state_path() -> Path:
 
 
 def chromium_path() -> str:
+    """The Chromium of the installed Playwright, installed if missing. Asking Playwright starts its driver (about
+    half a second), so the answer is kept, with Playwright's version: an update may bring a newer Chromium."""
     cache = config.home() / "chromium_path"
-    if cache.exists() and Path(cache.read_text("utf-8").strip()).exists():
-        return cache.read_text("utf-8").strip()
+    current = version("playwright")
+    kept = cache.read_text("utf-8").splitlines() if cache.exists() else []
+    if len(kept) == 2 and kept[0] == current and Path(kept[1]).exists():
+        return kept[1]
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as p:
         path = p.chromium.executable_path
     if not Path(path).exists():
-        print("Installing Playwright Chromium (one-time)...", file=sys.stderr)
+        print("Installing Playwright's Chromium (once per Chromium version)...", file=sys.stderr)
         subprocess.run([sys.executable, "-P", "-m", "playwright", "install", "chromium"], check=True)
-    cache.write_text(path, "utf-8")
+    cache.write_text(f"{current}\n{path}\n", "utf-8")
     return path
 
 

@@ -84,7 +84,7 @@ webpilot goto https://example.com -s
   means rerun `webpilot setup`, `DUP` means two profiles share a name, `OLD` means the extension was rebuilt and needs a reload. See `docs/troubleshooting.md`.
 - If several browser profiles are connected, **ask the user which one to use** (`webpilot profile list`), then pass `-p NAME`.
 - To test without touching the user's accounts, use `webpilot --temp goto https://example.com -s`. The first
-  run downloads Playwright's Chromium (one-time), so it can take a minute.
+  run, also after an update that brings a newer one, downloads Playwright's Chromium, so it can take a minute.
 
 ## 7. Make other agents aware of WebPilot (ask first)
 
